@@ -1,4 +1,4 @@
-.PHONY: help build docker-build docker-run docker-up docker-down docker-stop clean test run geo-shell extract-pipeline extract-fart post-geoclient post-scalar put-scalar post-wide put-wide register-debezium scalars-to-stdout wide-to-stdout cdc-file-write-to-stdout kafka-topics debezium-status debezium-logs service-client generate-scalars mutate-scalars generate-wide mutate-wide
+.PHONY: help build docker-build docker-run docker-up docker-down docker-stop clean test run geo-shell extract-pipeline extract-fart post-geoclient post-scalar put-scalar post-wide put-wide register-debezium scalars-to-stdout wide-to-stdout cdc-file-write-to-stdout kafka-topics debezium-status debezium-logs service-client generate-scalars mutate-scalars generate-wide mutate-wide reset-source-ids
 
 # Default target
 help:
@@ -164,6 +164,20 @@ register-debezium:
 		--data @docker/kafka-connect/postgres-connector.json \
 		http://localhost:8083/connectors
 
+# Empty geo_clients, scalars, and wide and restart their id sequences at 1.
+# Requires the streaming Postgres container on streaming_streaming.
+reset-source-ids:
+	docker run --rm \
+		--network streaming_streaming \
+		-e PGPASSWORD=postgres \
+		postgres:16-alpine \
+		psql -v ON_ERROR_STOP=1 \
+		-h postgres -U postgres -d geo \
+		-c "TRUNCATE TABLE geo_clients, scalars, wide RESTART IDENTITY; \
+		    SELECT setval(pg_get_serial_sequence('geo_clients', 'id'), 1, false); \
+		    SELECT setval(pg_get_serial_sequence('scalars', 'id'), 1, false); \
+		    SELECT setval(pg_get_serial_sequence('wide', 'id'), 1, false);"
+
 # Launch psql shell connected to geo database
 # Note: Requires docker-compose services to be running (make docker-up-d)
 geo-shell:
@@ -311,7 +325,7 @@ mutate-scalars:
 	./bin/service-client mutate-scalars --scalar-count=10000
 
 generate-wide:
-	./bin/service-client generate-wide --wide-count=100000
+	./bin/service-client generate-wide --wide-count=1000000
 
 mutate-wide:
 	./bin/service-client mutate-wide --wide-count=10000

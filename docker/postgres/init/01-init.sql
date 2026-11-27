@@ -21,6 +21,7 @@ GRANT wal_reader_role TO debezium;
 GRANT wal_reader_role TO extract_pipeline_user;
 
 GRANT pg_read_server_files TO wal_reader_role;
+GRANT pg_read_all_stats TO wal_reader_role;
 
 GRANT EXECUTE ON FUNCTION pg_get_wal_records_info(pg_lsn, pg_lsn) TO wal_reader_role;
 GRANT EXECUTE ON FUNCTION pg_get_wal_record_info(pg_lsn) TO wal_reader_role;
