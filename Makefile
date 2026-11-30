@@ -1,4 +1,4 @@
-.PHONY: help build docker-build docker-run docker-up docker-down docker-stop clean test run geo-shell extract-pipeline extract-fart post-geoclient post-scalar put-scalar post-wide put-wide register-debezium scalars-to-stdout wide-to-stdout cdc-file-write-to-stdout kafka-topics debezium-status debezium-logs service-client generate-scalars mutate-scalars generate-wide mutate-wide reset-source-ids
+.PHONY: help build docker-build docker-run docker-up docker-down docker-stop clean test run geo-shell extract-pipeline extract-fart post-geoclient post-scalar put-scalar post-wide put-wide register-debezium scalars-to-stdout wide-to-stdout cdc-file-write-to-stdout kafka-topics debezium-status debezium-logs service-client generate-scalars mutate-scalars generate-wide mutate-wide update-wide-a-from-d reset-source-ids
 
 # Default target
 help:
@@ -23,6 +23,7 @@ help:
 	@echo "  mutate-scalars   - Mutate many scalars via service-client"
 	@echo "  generate-wide  - Create many wide rows via service-client"
 	@echo "  mutate-wide    - Mutate many wide rows via service-client"
+	@echo "  update-wide-a-from-d - Set wide.a = wide.d for every row"
 	@echo "  register-debezium  - Register Debezium PostgreSQL connector (requires docker-up)"
 	@echo "  debezium-status   - Show Debezium connector status (debug)"
 	@echo "  debezium-logs     - Show Kafka Connect logs (debug)"
@@ -325,10 +326,21 @@ mutate-scalars:
 	./bin/service-client mutate-scalars --scalar-count=10000
 
 generate-wide:
-	./bin/service-client generate-wide --wide-count=1000000
+	./bin/service-client generate-wide --wide-count=100000
 
 mutate-wide:
 	./bin/service-client mutate-wide --wide-count=10000
+
+# Deterministic mutation: copy wide.d into wide.a for every row.
+# Requires the streaming Postgres container on streaming_streaming.
+update-wide-a-from-d:
+	docker run --rm \
+		--network streaming_streaming \
+		-e PGPASSWORD=postgres \
+		postgres:16-alpine \
+		psql -v ON_ERROR_STOP=1 \
+		-h postgres -U postgres -d geo \
+		-c "UPDATE wide SET a = d;"
 
 # Clean build artifacts
 clean:
